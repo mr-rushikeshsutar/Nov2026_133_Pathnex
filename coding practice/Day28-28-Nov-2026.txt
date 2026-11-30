@@ -1,0 +1,105 @@
+#Day28
+#####################################
+#tasks Debug Day
+#ansible - Install nginx
+#terraform - s3
+#kubernetes - Pod
+#jenkins - Rollback Strategies
+#gitlab - Rollback Strategies
+###################################
+
+#ansible - Install nginx
+
+---
+- name: install nginx
+  hosts: all
+  become: yes
+
+  tasks:
+   - name: install nginx
+     yum:
+      name: nginx
+      state: present
+
+
+#terraform - s3
+
+
+resource "aws_s3_bucket" "proj"{
+bucket = "pathnex-bucket"
+block_public_acls  = true
+
+}
+
+#kubernetes - Pod
+
+apiVersion: v1
+kind: Pod
+metadata:
+ name: pathnex-pod
+
+spec:
+  containers:
+   name: pathnex
+   image: nginx
+   ports:
+    - containerPort: 80
+
+
+#jenkins - Rollback Strategies
+
+pipeline{
+agent any 
+environment{
+INSTITUTE_NAME= "PATHNEX"
+TEAM = "DEVOPS"
+ENV= "PROD"
+}
+
+stages{
+
+stage('deploy'){
+steps{
+script{
+try{
+sh 'echo "deploying $INSTITUTE_NAME app in $ENV by $TEAM'
+sh 'exit 1' // simulate failure 
+}
+catch(Exception){
+echo "deployment failed rolling back "
+}
+}
+}
+
+}
+
+
+}
+
+}
+
+
+#gitlab - Rollback Strategies
+
+stages:
+ - deploy
+ - rollback
+
+variables:
+ INSTITUTE_NAME :"PATHNEX"
+ TEAM:"DEVOPS"
+ ENV:"PROD"
+
+deploy:
+ stage: deploy
+ image: alpine:latest
+ script:
+  - echo "deploying $INSTITUTE_NAME app in $ENV by $TEAM"
+  - exit 1
+
+rollback:
+  stage: rollback
+  image: alpine:latest
+  when: on_failure
+  script:
+    - echo "Deployment failed"
