@@ -1,0 +1,284 @@
+#Day30
+#####################################
+#tasks  SPEED TYPING
+#ansible    
+#-Install nginx
+#-Create user "pathnex-admin"
+#-add SSH key
+#-Set shell to /bin/bash
+#terraform - 
+#-s3
+#-Create EC2 with tag:
+#     Project = "Pathnex-Training"
+#kubernetes - 
+#-Pod
+#-Deployment (2 replicas)
+#-Expose via ClusterIP
+#Shell-
+#- IP
+#- Disk
+#- Memory
+#jenkins -
+#- Create **Declarative Pipeline** with stages:
+#- Infrastructure – Terraform EC2 with tag #Project = "Pathnex-Training"
+#- App Deployment – Ansible user creation, SSH #setup, Kubernetes deployment
+#- Monitoring Checks – Shell menu to display:
+#- IP
+#- Disk
+#- Memory
+#- Use environment variables for all stages:
+#- INSTITUTE_NAME = "Pathnex"
+#- TEAM = "DevOps"
+#- ENV = "prod"
+#- PROJECT = "Pathnex-Training"
+
+#gitlab - Rollback Strategies
+###################################
+
+
+#1 ansible - Install nginx
+
+---
+- name: install nginx
+  hosts: all
+  become: yes
+ 
+  tasks:
+   - name: install nginx
+     yum:
+      name: nginx
+      state: present
+
+   - name: start and enable
+     service:
+       name: nginx
+       state: started 
+       enabled: yes
+
+#completed in 1min 41sec
+
+#2Create admin user
+---
+- name: create user
+  hosts: all
+  become: yes
+  
+  tasks:
+   - name: create user
+     user:
+       name: pathnex-admin
+       create_home: yes
+       state: present
+
+   - name: add ssh pub key
+     ansible.posix.authorized_key:
+      user: pathnex-admin
+      key: "pub-key"
+      state: present
+
+    
+#completed in 2min 28sec
+
+#terraform - s3
+resource"aws_s3_bucket" "uat"{
+bucket_name = var.bucketname
+}
+
+variable.tf
+variable"bucketname"{
+type= string
+default = uat-bucket-projid
+}
+
+
+#completed in 1min 41sec
+
+#EC2
+
+resource"aws_instance" "server"{
+ami = "ami-zxcvbnm13254657"
+instance_type = "c6.xlarge"
+
+tags= {
+Project = "Pathnex-Training"
+}
+}
+#completed in 59sec
+
+#kubernetes - Pod
+#POD
+apiVersion: v1
+kind: Pod
+metadata:
+ name: nginx-pod
+
+spec:
+ containers:
+  name: nginx-pod
+  image: nginx
+  ports:
+   - containerPort: 80
+
+
+
+#completed in 1min 15sec
+#2
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+ name: nginx-deployment
+
+spec:
+ replicas:6
+ 
+ selector:
+  matchLabels :
+   app: nginx-pod
+
+ template:
+  metadata:
+    matchLabels:
+      label : nginx-pod
+  
+  containers:
+    - name: nginx-pod
+      image: nginx
+      ports:
+       - containerPort: 80
+
+
+apiversion: V1
+kind: service:
+metadata:
+ name: nginx-service 
+  
+spec:
+ service : NodePort
+
+ selector:
+   labels: app
+
+#completed in 4 min 25sec
+
+
+#jenkins - all stages
+
+pipeline {
+agent any 
+environment{
+
+INSTITUTE_NAME= "PATHNEX"
+TEAM= "DEVOPS"
+ENV="PORD"
+PROJECT= "PATHNEX-EG"
+
+}
+stages{
+
+stage('infra'){
+steps{
+sh 'echo "creating infra"'
+
+withCredentials([
+string(
+credentialID:'pathnex-ami-id',
+variable: 'ami-id'
+)
+
+string(
+credentialsID: 'pathnex-ssh-cidr',
+variable : 'ssh-cidr'
+)
+
+])
+
+{
+
+sshagent(credentials:['pathnex-sssh-key'])
+
+{
+sh '''
+ terraform init 
+ terraform plan 
+ terraform validate
+ terraform apply --auto-approve
+}
+}
+
+
+
+}
+stage('deployment'){
+steps{
+sh 'echo "deploying with ansible"'
+}
+}
+
+
+stage('monitoring'){
+sh 'echo "checking system info"'
+}
+}
+
+}
+
+}
+
+
+#completed in 12 min 24sec
+
+#gitlab - all stages
+
+
+stages: 
+ - infra
+ - deployment 
+ - monitoring
+ 
+ 
+variables:
+ INSTITUTE_NAME:"PATHNEX"
+ TEAM:"DEVOPS"
+ ENV: "PROD"
+ 
+infra:
+ stage: infra
+ image: hashicorp/terraform:latest
+ before_script:
+  - terraform --version
+ script:
+  - echo "creating infra"
+  - terraform init
+  - terraform validate
+  - terraform plan
+  - terraform apply --auto-approve
+
+ artifacts:
+  paths:
+   - terraform.tfstate
+  expire_in: 1 day
+
+deployment:
+ stage: deployment 
+ image: python:3.12
+ before_script:
+  - pip install ansible
+  - ansible --version
+
+ script:
+  - echo "deploying application "
+  - ansible-playbook -i ini.yml nginx.yml
+
+monitoring:
+ stage: monitoring 
+ image: alpine:latest
+ script:
+  - echo "checking system info"
+  - uname -a
+  - df -h
+  - free -h || true
+  
+
+#completed in 8 min 24sec
+
