@@ -1,0 +1,135 @@
+#Day31 
+#####################################
+#tasks
+#ansible Install Nginx
+#Docker - Installation & First Container
+#terraform - ec2  c6i.8xlarge
+#kubernetes create clusterip service
+#jenkins- stages
+#gitlab-ci- stages
+###################################
+#ansible Install Nginx
+---
+- name: install nginx
+  hosts: all
+  become: yes
+
+  tasks:
+   - name: install nginx
+     yum:
+      name: nginx
+      state: present
+
+   - name: start service
+     service:
+       name: nginx
+       state: restarted 
+       enabled : yes
+
+#Docker - Installation & First Container
+
+# Docker File
+
+FROM  ubuntu:22.04
+CMD ["echo", "hello pathnex"]
+
+docker --version
+ docker run ubuntu echo "Hello pathnex"
+
+#terraform - ec2  c6i.8xlarge
+
+
+resource "aws_instance" "web"{
+ami  = "ami-1234567xdcvbn"
+instance_type = var.instance_type
+
+tags= {
+Name = "web"
+}
+}
+
+#kubernetes create clusterip service
+
+apiVersion: v1 
+kind: Service
+metadata:
+ name: nginx-service
+
+spec:
+ type: ClusterIP
+
+ selector:
+   app: nginx
+
+
+#jenkins- stages
+pipeline{
+agent any 
+
+stages{
+stage('checkout'){
+steps{
+git branch 'main', url: https://github.com/repourl
+}
+}
+
+stage('build'){
+steps{
+sh 'mvn clean compile'
+}
+}
+
+stage('test'){
+steps{
+sh 'mvn clean test'
+}
+}
+
+stage('deploy'){
+steps{
+sh 'echo "deployed"'
+}
+}
+
+
+}
+
+}
+
+#gitlab-ci- stages
+
+stages:
+ - checkout
+ - build
+ - test
+ - deploy
+ 
+checkout :
+ stage: checkout
+ image: alpine:latest
+ script:
+  - git clone reporrl
+  - cd repo
+  
+build:
+ stage: build
+ image: maven:3.8.9-jdk-17
+ script:
+  - sh mvn clean compile 
+ artifacts:
+   paths:
+     - target/ 
+
+test:
+ stage: test
+ image: maven:3.8.9-jdk-17
+ script:
+  - sh mvn clean test 
+
+deploy:
+ stage: deploy
+ image: maven:3.8.9-jdk-17
+ script:
+  - echo "deployed" 
+ 
+
