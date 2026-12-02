@@ -1,0 +1,235 @@
+
+pipeline {
+
+    agent any
+
+    environment {
+        INSTITUTE_NAME = 'Pathnex'
+        TEAM           = 'DevOps'
+        ENV            = 'prod'
+        PROJECT        = 'Pathnex-Training'
+
+        AWS_DEFAULT_REGION = 'ap-south-1'
+
+        EC2_PUBLIC_IP = ''
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
+    stages {
+
+        // ==================================
+        // STAGE 1: INFRASTRUCTURE
+        // ==================================
+
+        stage('Infrastructure') {
+
+            steps {
+
+                echo "Creating AWS infrastructure for ${PROJECT}"
+
+                withCredentials([
+                    string(
+                        credentialsId: 'PATHNEX_AMI_ID',
+                        variable: 'AMI_ID'
+                    ),
+                    string(
+                        credentialsId: 'PATHNEX_SSH_CIDR',
+                        variable: 'SSH_CIDR'
+                    )
+                ]) {
+
+                    sshagent(credentials: ['pathnex-ssh-key']) {
+
+                        sh '''
+                            set -e
+
+                            echo "Initializing Terraform"
+
+                            terraform -chdir=terraform init
+
+                            echo "Validating Terraform"
+
+                            terraform -chdir=terraform validate
+
+                            echo "Creating infrastructure"
+
+                            terraform -chdir=terraform apply \
+                              -auto-approve \
+                              -var="ami_id=${AMI_ID}" \
+                              -var="allowed_ssh_cidr=${SSH_CIDR}" \
+                              -var="public_key_path=../pathnex-key.pub"
+
+                            echo "Getting EC2 Public IP"
+
+                            terraform -chdir=terraform output -raw public_ip \
+                              > ec2_ip.txt
+
+                            chmod 600 ec2_ip.txt
+
+                            echo "Infrastructure created successfully"
+                        '''
+
+                    }
+                }
+
+                script {
+                    env.EC2_PUBLIC_IP =
+                        readFile('ec2_ip.txt').trim()
+
+                    echo "EC2 Public IP: ${env.EC2_PUBLIC_IP}"
+                }
+            }
+        }
+
+
+        // ==================================
+        // STAGE 2: APPLICATION DEPLOYMENT
+        // ==================================
+
+        stage('App Deployment') {
+
+            steps {
+
+                echo "Deploying application on ${EC2_PUBLIC_IP}"
+
+                sshagent(credentials: ['pathnex-ssh-key']) {
+
+                    sh '''
+                        set -e
+
+                        # Generate Ansible inventory
+
+                        cat > ansible/inventory.ini <<EOF
+[webservers]
+pathnex-server ansible_host=${EC2_PUBLIC_IP} ansible_user=ubuntu
+
+[webservers:vars]
+ansible_python_interpreter=/usr/bin/python3
+EOF
+
+                        # Configure SSH known hosts
+
+                        mkdir -p ~/.ssh
+
+                        ssh-keyscan -H ${EC2_PUBLIC_IP} \
+                          >> ~/.ssh/known_hosts 2>/dev/null
+
+                        # Run Ansible
+
+                        ansible-playbook \
+                          -i ansible/inventory.ini \
+                          ansible/nginx.yml
+
+                        echo "Ansible deployment completed"
+
+                        # Verify EBS mount preparation
+
+                        ssh ubuntu@${EC2_PUBLIC_IP} \
+                          'mountpoint -q /data &&
+                           test -d /data/k8s'
+
+                        # Copy Kubernetes manifests
+
+                        scp kubernetes/*.yml \
+                          ubuntu@${EC2_PUBLIC_IP}:/tmp/
+
+                        # Copy application HTML
+
+                        scp scripts/system-check.sh \
+                          ubuntu@${EC2_PUBLIC_IP}:/tmp/
+
+                        # Deploy Kubernetes resources
+
+                        ssh ubuntu@${EC2_PUBLIC_IP} '
+                          sudo kubectl apply \
+                            -f /tmp/pv-pvc.yml
+
+                          sudo kubectl apply \
+                            -f /tmp/deployment.yml
+
+                          sudo kubectl apply \
+                            -f /tmp/service.yml
+
+                          sudo kubectl rollout status \
+                            deployment/pathnex-deployment \
+                            --timeout=180s
+
+                          sudo kubectl get pods
+                          sudo kubectl get pvc
+                          sudo kubectl get services
+                        '
+
+                        echo "Kubernetes deployment completed"
+                    '''
+                }
+            }
+        }
+
+
+        // ==================================
+        // STAGE 3: MONITORING CHECKS
+        // ==================================
+
+        stage('Monitoring Checks') {
+
+            steps {
+
+                echo "Running Pathnex system monitoring"
+
+                sshagent(credentials: ['pathnex-ssh-key']) {
+
+                    sh '''
+                        set -e
+
+                        ssh ubuntu@${EC2_PUBLIC_IP} \
+                          'sudo bash /tmp/system-check.sh'
+                    '''
+                }
+            }
+        }
+
+    }
+
+
+    // ==================================
+    // POST BUILD
+    // ==================================
+
+    post {
+
+        success {
+            echo """
+            =====================================
+            PATHNEX PIPELINE SUCCESSFUL
+            =====================================
+
+            Institute: ${INSTITUTE_NAME}
+            Team: ${TEAM}
+            Environment: ${ENV}
+            Project: ${PROJECT}
+
+            EC2 Public IP: ${EC2_PUBLIC_IP}
+
+            Nginx URL:
+            http://${EC2_PUBLIC_IP}
+
+            Kubernetes URL:
+            http://${EC2_PUBLIC_IP}:30080
+
+            =====================================
+            """
+        }
+
+        failure {
+            echo "Pathnex pipeline failed. Check Jenkins console output."
+        }
+
+        always {
+            echo "Pathnex DevOps pipeline execution completed."
+        }
+    }
+}

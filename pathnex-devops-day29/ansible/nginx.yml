@@ -1,0 +1,65 @@
+
+---
+- name: Configure Pathnex Application Server
+  hosts: webservers
+  become: yes
+
+  tasks:
+
+    - name: Update apt packages
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Install Nginx
+      apt:
+        name: nginx
+        state: present
+
+    - name: Deploy Pathnex HTML page
+      copy:
+        dest: /var/www/html/index.html
+        content: |
+          <!DOCTYPE html>
+          <html>
+          <head>
+              <title>Pathnex DevOps</title>
+          </head>
+          <body>
+              <h1>Welcome to Pathnex</h1>
+              <h2>DevOps Real World Project</h2>
+              <p>Deployed using Jenkins, Terraform and Ansible.</p>
+          </body>
+          </html>
+
+    - name: Start and enable Nginx
+      service:
+        name: nginx
+        state: started
+        enabled: yes
+
+    - name: Install K3s
+      shell: curl -sfL https://get.k3s.io | sh -
+      args:
+        creates: /usr/local/bin/k3s
+
+    - name: Enable K3s service
+      service:
+        name: k3s
+        state: started
+        enabled: yes
+
+    - name: Wait for K3s API
+      command: kubectl get nodes
+      register: k3s_status
+      retries: 20
+      delay: 10
+      until: k3s_status.rc == 0
+      environment:
+        KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+
+    - name: Create Kubernetes storage directory
+      file:
+        path: /data/k8s
+        state: directory
+        mode: '0755'

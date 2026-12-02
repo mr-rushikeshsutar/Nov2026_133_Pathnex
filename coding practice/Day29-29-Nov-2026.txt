@@ -1,0 +1,35 @@
+#Day29
+#####################################
+#tasks Real-World Mini Project
+#ansible - Install nginx
+#terraform - ec2
+#kubernetes - deployment+pvc
+#Shell- system checks
+#jenkins - Declarative Pipeline
+#gitlab - Declarative Pipeline
+###################################
+
+added folder - pathnex-devops-day29 for this proj 
+
+pathnex-devops-day29/
+│
+├── terraform/
+│   ├── main.tf
+│   ├── variables.tf
+│   ├── outputs.tf
+│   └── terraform.tfvars
+│
+├── ansible/
+│   ├── inventory.ini
+│   └── nginx.yml
+│
+├── kubernetes/
+│   ├── pv-pvc.yml
+│   ├── deployment.yml
+│   └── service.yml
+│
+├── scripts/
+│   └── system-check.sh
+│
+├── Jenkinsfile
+└── .gitignore
