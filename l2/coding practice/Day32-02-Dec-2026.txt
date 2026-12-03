@@ -1,0 +1,94 @@
+#Day32 
+#####################################
+#tasks
+#ansible - Install & Enable Nginx
+#Docker  - Images & Containers
+#terraform - ec2  r5.2xlarge
+#kubernetes - Deployment with 2 Replicas
+#Shell Script — Disk Usage
+###################################
+
+#ansible Install & Enable Nginx
+---
+- name: install nginx
+  hosts: all
+  become: yes
+  
+  tasks:
+   - name: install
+     apt:
+      name: nginx
+      state: present
+   
+   - name: service
+     service:
+      name: nginx
+      state: started
+      enabled: yes 
+
+
+
+
+#Docker - Images & Containers
+
+docker pull ubuntu
+docker images
+docker ps -a
+
+vim Dockerfile
+FROM ubuntu:22.04
+CMD["echo","hello"]
+
+docker run -d --name container1 ubuntu /bin/bash
+
+#terraform - ec2  r5.2xlarge
+
+resource "aws_instance" "web" {
+ami = "ami-123654cfvbnm"
+instance_type = r5.2xlarge
+
+tags = {
+Name= "web-server"
+ENV= "prod"
+proj="abcnbhaghgd"
+}
+
+}
+
+
+#kubernetes Deployment with 2 Replicas
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+ name: nginx-deployment
+ namespace: uat
+
+spec:
+ replicas: 2
+ 
+ selector:
+  matchLabels: 
+    app: nginx
+  
+ template:
+  metadata:
+   labels:
+    app: nginx
+  
+  spec:
+   containers:
+     - name: nginx
+       image: nginx
+       ports:
+         - containerPort: 80 
+
+#Shell Script — Disk Usage
+
+#!/bin/bash
+
+du -h
+du -sh
+df -h 
+
+
