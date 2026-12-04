@@ -1,0 +1,92 @@
+#Day33 
+#####################################
+#tasks
+#ansible - Install & Enable apache
+#Docker  - Docker File for Nginx Web Server
+#terraform - ec2  t3.medium
+#kubernetes - Create a ReplicaSet with 3
+#Shell Script — User Info
+###################################
+
+---
+- name: install
+  hosts: all
+  become: yes
+ 
+  tasks:
+   - name: install apache
+     apt:
+      name: apache
+      state: present
+   
+   - name: start
+     service:
+      name: apache
+      state: started 
+      enabled: yes 
+
+
+#Docker  - Docker File for Nginx Web Server
+
+FROM nginx:latest
+COPY index.html /usr/share/nginx/html/index.html 
+
+#html
+<h1> hell0 </h1>
+
+docker build -t pathnex-nginx .
+
+#terraform - ec2  t3.medium
+provider.tf
+
+provider"aws"{
+region = var.region
+}
+main.tf
+resource "aws_instance" "web" "{
+ami= "ami-12354dfghjdfg"
+instance_type= "t3.medium"
+
+tags = {
+Name="uat-web"
+ENV="uat"
+}
+}
+
+
+#kubernetes - Create a ReplicaSet with 3
+
+apVersion: apps/v1
+kind: ReplicaSet
+metadata:
+ name: nginx-deployment
+ namespace: uat 
+
+spec:
+ replicas: 3
+
+ selector:
+  matchLabels:
+   app: nginx
+  
+ template:
+  metadata:
+   label:
+    app: nginx
+  
+  spec:
+   container:
+    name: nginx
+    image: nginx: latest 
+    ports:
+     - containerPort: 80
+
+
+#Shell Script — User Info
+
+#!/bin/bash
+ 
+whoami 
+groups
+
+
