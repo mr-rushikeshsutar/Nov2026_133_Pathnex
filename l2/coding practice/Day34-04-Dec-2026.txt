@@ -1,0 +1,138 @@
+#Day34 
+#####################################
+#tasks
+#ansible - Install & Enable nginx
+#Docker  - Apache Container
+#terraform - EC2 with Security Group
+#jenkins - Basic CI Pipeline
+#GitLab - CI/CD — Basic Pipeline
+###################################
+#ansible - Install & Enable nginx
+---
+- name: install
+  hosts: all
+  become: yes
+
+  tasks:
+   - name: install
+     apt:
+       name: nginx
+       state: present
+   
+   - name: start
+     service:
+       name: nginx
+       state: started 
+       enabled: yes
+
+#Docker  - Apache Container
+
+FROM ubuntu:22.04
+RUN apt update -y && apt install apache2 -y
+RUN echo "hello" >
+/var/www/html/index.html
+CMD["apachectl", "-D", "FOREGROUND"]
+
+
+ 
+#terraform - EC2 with Security Group
+
+
+resource "aws_instance" "web"{
+
+ami= "ami-123546xcvbnm"
+instance_type = var.instance_type
+
+tags= {
+Name= "web-uat"
+}
+}
+
+resource "aws_security_group" "web-uat-sg" {
+name= "wen-uat"
+description = "uat-sg"
+ingress {
+from_port = 22
+to_port = 22
+protocol = "tcp"
+cidr_block = ["0.0.0.0/0"]
+}
+
+ingress {
+from_port = 80
+to_port = 80
+protocol = "tcp"
+cidr_block = ["0.0.0.0/0"]
+}
+
+egress{
+from_port = 0
+to_port = 0
+protocol = "-1"
+cidr_block = ["0.0.0.0/0"]
+}
+}
+#jenkins - Basic CI Pipeline
+
+
+pipeline {
+
+agent any 
+stages{
+
+stage('checkout'){
+stapes{
+git branch 'main', url: "https://repourl"
+}
+}
+
+stage('build'){
+steps{
+sh 'mvn clean compile'
+}
+}
+
+
+stage('test'){
+steps{
+sh 'mvn test'
+}
+}
+stage('deploy'){
+steps{
+sh 'echo "deploy"'
+}
+}
+}
+}
+
+#GitLab - CI/CD — Basic Pipeline
+
+
+stages:
+ - build
+ - test
+ - deploy
+
+build:
+ stage: build
+ image: maven:3.8.9-jdk-17
+ script:
+    - echo "build"
+    - sh mvn compile  
+
+test:
+ stage: test
+ image: alpine:latest
+ script:
+  - echo "testing" 
+  - sh mvn test
+
+deploy :
+ stage: deploy 
+ image: alpine:latest
+ script:
+  - echo "deploy"
+  - paths:
+     src: 
+     dest: /app
