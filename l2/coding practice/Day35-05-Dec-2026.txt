@@ -1,0 +1,124 @@
+#Day35
+#####################################
+#tasks
+#ansible - User and Set Permissions
+#Docker  - Python Application- printhello
+#terraform - EC2 with Tags and Volume
+#jenkins - Git Integration and Testing
+#GitLab - With Docker Build
+###################################
+#ansible - User and Set Permissions
+
+---
+- name: create user 
+  become: yes
+  hosts: all
+
+  tasks:
+   - name: create user
+     user:
+      name: pathnex
+      state: present
+      shell: /bin/bash
+
+   - name: set permission
+     file:
+       path: /home/pathnex
+       owner: pathnex
+       group: pathnex
+       mode: "0755"
+
+#Docker  - Python Application- printhello
+
+app.py
+print("hello")
+
+FROM python:3.11
+WORKDIR /opt/pathnex/python-app
+COPY app.py /opt/pathnex/python-app/
+CMD ["python", "/opt/pathnex/python-app/app.py"]
+
+#terraform - EC2 with Tags and Volume
+
+resource "aws_instance" "web"{
+ami= "ami-1245dfghjfgfhg"
+instance_type =  var.instance_type
+
+tags = {
+Name= "web-uat"
+}
+
+ebs_block_device {
+device_name= "/dev/sdh"
+volume_size= 50
+volume_type = "gp3"
+}
+
+}
+
+#jenkins - Git Integration and Testing
+
+pipeline {
+agent any 
+
+ stages{
+  stage('checkout'){
+    steps{
+     git branch 'main', url :  'https://github.com/pathnex/sample-repo.git'
+}
+
+}
+
+stage('build'){
+steps{
+sh 'mvn clean compile'
+}
+
+}
+
+
+stage('test'){
+steps{
+sh 'mvn test'
+}
+
+}
+
+
+stage('deploy'){
+steps{
+sh 'echo "deployed "'
+}
+
+}
+
+
+}
+
+}
+
+
+#GitLab - With Docker Build
+
+
+stages:
+  - build
+  - push
+  - deploy 
+
+build:
+ stage: build 
+ script:
+  - docker build -t web-app . 
+
+push:
+ stage: push 
+ script:
+  - docker push web-app
+
+deploy:
+ stage: deploy 
+ script:
+  - kubectl apply -f Kubernetes/deployment.yml -n dev 
+
+
