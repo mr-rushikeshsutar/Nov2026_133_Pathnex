@@ -1,0 +1,127 @@
+#Day37
+#####################################
+#tasks
+#ansible - Nginx with Custom Config
+#Docker  - Java Application
+#terraform - EC2 with IAM Role
+#kubernetes - ConfigMap and Secret 
+#shell- Archive Logs
+###################################
+
+#ansible - Nginx with Custom Config
+
+---
+- name: install nginx
+  hosts: all
+  become: yes
+
+  tasks:
+   - name: install nginx
+     apt:  
+       name: nginx
+       state: present
+ 
+   - name: copy config
+     copy: 
+       src: nginx.conf
+       dest: /etc/nginx/nginx.conf
+
+   - name: start service
+     service:
+       name: nginx
+       state: started
+       enabled : yes
+
+
+#Docker  - Java Application
+Hello.java
+javascript
+class Hello{
+public static void main(String[] args){
+S	ystem.out.println("Hello");
+}
+}
+
+dockerfile
+
+FROM OpenJDK:17
+WORKDIR /opt/pathnex/java-app
+COPY Hello.java /opt/pathnex/java-app/
+RUN javac /opt/pathnex/java-app/Hello.java 
+CMD["java","-cp","/opt/pathnex/java-app","Hello"]
+
+
+
+
+#terraform - EC2 with IAM Role
+
+resource"aws_instance" "app-uat"{
+ami= var.ami_id
+instance_type = var.instance_type
+iam_instance_profile = aws_iam_role.ec2_role.name
+
+tags= {
+Name= "web-ec2"
+}
+}
+
+resource"aws_iam_role" "ec2_role"{
+
+name = "web-ec2-role"
+assume_role_policy = jsonecode({
+version= "2012-10-17"
+statement = [{
+Action = "sts:AssumeRole"
+Effect = "allow"
+
+
+principal= {
+Service = "ec2.amaxon.com"
+}
+
+}
+]
+
+}) 
+
+}
+
+resource "aws_iam_instance_profile" "ec2_profile" {
+  name = "web-ec2-profile"
+  role = aws_iam_role.ec2_role.name
+}
+
+
+
+
+#kubernetes - ConfigMap and Secret 
+
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+ name: pathnex-config
+ 
+data:
+ app.properties: |
+   key=value
+
+---
+
+apiVersion: v1
+kind: Secret 
+metadata:
+ name: pathnex-secret
+
+type: Opaque
+data:
+ password: cvBNMHGFfghj=
+
+
+#shell- Archive Logs
+
+
+#!/bin/bash
+
+tar -czvf /var/log/archived_logs.tar.gz /var/log/*.log
+ 
