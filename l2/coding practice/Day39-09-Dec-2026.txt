@@ -1,0 +1,138 @@
+Day39
+#####################################
+#tasks
+#ansible - Docker Container for Nginx
+#Docker - Environment Variables
+#terraform - EC2 with Auto Scaling Group
+#kubernetes - HPA 
+#Jenkinsfile — Deploy to Kubernetes
+#GitLab CI/CD — Deploy to Kubernetes
+#shell- Archive Logs
+###################################
+
+#ansible - Docker Container for Nginx
+
+---
+- name: install docker container
+  hosts: all
+  become: yes
+
+  tasks:
+   - name: pull image
+     docker_image:
+       name: nginx
+       source: pull
+
+   - name: run img
+     docker_container:
+        name: nginx=container
+        image: nginx
+        state: started
+        published_ports:
+            - "8080:80"
+
+
+#Docker - Environment Variables
+
+
+FROM ubuntu:22.04
+ENV INSTITUTE=pathnex
+ENV COURSE=devops
+CMD echo "$INSTITUTE-$COURSE"
+
+#terraform - EC2 with Auto Scaling Group
+
+
+resource"aws_launch_template" "eg"{
+
+name= "example-conf"
+image_id= "ami-123654sadsfgddf"
+instance_type= "t3.medium"
+}
+
+resource "aws_autoscalling_group" "eg" {
+desired_capacity = 2
+max_size = 3
+min_size = 1
+vpc_zone_identifier= ["sub-1235457754"]
+launch_template= aws_launch_template.eg.id
+}
+
+#kubernetes - HPA 
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+ name: nginx
+ namespace: uat
+
+spec:
+ replicas: 3
+ 
+ selector:
+  matchLabels:
+   app: nginx
+  
+ template:
+  metadata: 
+   labels:
+     app: nginx
+  spec:
+   containers:
+    - name: nginx
+      image: nginx
+      ports:
+       - containerPort: 80
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: nginx-hpa
+  
+spec:
+ scaleTargetRef:
+  apiVersion: apps/v1
+  kind: Deployment
+  name: nginx 
+
+ minReplicas: 1
+ maxReplicas: 10
+ targetCPUUtilizationPercentage: 50
+
+#Jenkinsfile — Deploy to Kubernetes
+
+pipeline{
+agent any 
+ 
+stages{
+stage('deploy'){
+
+steps{
+script{
+sh 'kubectl apply -f deployment.yml'
+}
+
+}
+}
+}
+
+}
+
+
+#Gitlab — Deploy to Kubernetes
+
+stages:
+ - deploy
+
+deploy:
+ stage: deploy 
+ script:
+  - kubectl apply -f deployment.yml 
+
+#shell- Archive Logs
+
+
+mkdir -p /var/logs/archive_logs
+
+tar -czvf "/var/logs/archive_logs/logs-$(date +%F)".tar.gz -C /var/logs .
